@@ -1,0 +1,685 @@
+\documentclass[11pt]{article}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+
+\title{Four Diagrammatic Knot Polynomial Constructions}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{General Pipeline}
+
+Many knot and link polynomials are computed by the following general scheme:
+\[
+\text{knot or link diagram}
+\longrightarrow
+\text{local diagrammatic rewritings}
+\longrightarrow
+\text{evaluation of simpler diagrams}
+\longrightarrow
+\text{polynomial invariant}.
+\]
+
+In more representation-theoretic examples, this becomes:
+\[
+\text{labeled link diagram}
+\longrightarrow
+\text{replace crossings by local algebraic rules}
+\longrightarrow
+\text{evaluate closed diagrams}
+\longrightarrow
+\text{polynomial}.
+\]
+
+A strand is often regarded as carrying a representation of a quantum group. A crossing is then interpreted as a linear map between tensor products of representations. A closed link diagram represents a linear map
+\[
+\mathbb{C}\longrightarrow \mathbb{C},
+\]
+and hence evaluates to multiplication by a scalar. That scalar is the desired polynomial invariant, after the appropriate normalization.
+
+\section{The $\mathfrak{sl}_N$ Polynomial}
+
+\subsection*{Basic Idea}
+
+The \(\mathfrak{sl}_N\) polynomial is a quantum link invariant associated with the quantum group
+\[
+U_q(\mathfrak{sl}_N).
+\]
+The most basic version uses the standard \(N\)-dimensional representation
+\[
+V=\mathbb{C}^N.
+\]
+
+For \(N=2\), the corresponding invariant is closely related to the Jones polynomial, up to normalization and change of variables.
+
+\subsection*{Pipeline}
+
+The computation follows the pattern
+\[
+\text{oriented link diagram}
+\longrightarrow
+\text{label strands by } V=\mathbb{C}^N
+\]
+\[
+\longrightarrow
+\text{replace crossings by quantum } R\text{-matrices}
+\longrightarrow
+\text{evaluate the resulting closed diagram by a quantum trace}
+\]
+\[
+\longrightarrow
+\mathfrak{sl}_N\text{ polynomial}.
+\]
+
+A positive crossing of two \(V\)-labeled strands is interpreted as a quantum \(R\)-matrix
+\[
+R:V\otimes V\longrightarrow V\otimes V.
+\]
+A negative crossing is interpreted using \(R^{-1}\).
+
+\subsection*{Representation-Theoretic Decomposition}
+
+Classically, one has
+\[
+V\otimes V \cong S^2V\oplus \Lambda^2V,
+\]
+where \(S^2V\) is the symmetric square and \(\Lambda^2V\) is the exterior square.
+
+In the quantum setting, the \(R\)-matrix acts by different scalar factors on the corresponding quantum analogues of these summands. Thus a crossing can be understood as being decomposed into representation-theoretic channels.
+
+Schematically,
+\[
+\text{crossing}
+\quad\leadsto\quad
+\text{sum of simpler representation-theoretic pieces}.
+\]
+
+\subsection*{Unknot Example}
+
+The \(\mathfrak{sl}_N\) invariant of an unknot labeled by the standard representation \(V=\mathbb{C}^N\) is the quantum dimension of \(V\):
+\[
+\langle \bigcirc \rangle_{\mathfrak{sl}_N}=[N]_q,
+\]
+where
+\[
+[N]_q=\frac{q^N-q^{-N}}{q-q^{-1}}.
+\]
+
+For example,
+\[
+[2]_q=q+q^{-1},
+\]
+\[
+[3]_q=q^2+1+q^{-2},
+\]
+\[
+[4]_q=q^3+q+q^{-1}+q^{-3}.
+\]
+
+Thus
+\[
+\boxed{\langle \bigcirc \rangle_{\mathfrak{sl}_N}=[N]_q.}
+\]
+
+\section{The Colored Jones Polynomial}
+
+\subsection*{Basic Idea}
+
+The ordinary Jones polynomial comes from \(U_q(\mathfrak{sl}_2)\) using the \(2\)-dimensional irreducible representation.
+
+The colored Jones polynomial is obtained by replacing this \(2\)-dimensional representation with a higher-dimensional irreducible representation of \(U_q(\mathfrak{sl}_2)\).
+
+Let
+\[
+V_n
+\]
+denote the \(n\)-dimensional irreducible representation of \(\mathfrak{sl}_2\). Then:
+\[
+V_1 \text{ is the trivial representation,}
+\]
+\[
+V_2 \text{ is the standard representation,}
+\]
+\[
+V_3,V_4,\ldots
+\text{ are higher-dimensional irreducible representations.}
+\]
+
+The ordinary Jones polynomial corresponds to the color \(V_2\). The \(n\)-colored Jones polynomial uses the color \(V_n\).
+
+\subsection*{Pipeline}
+
+The computation follows
+\[
+\text{knot diagram}
+\longrightarrow
+\text{choose a color } V_n
+\]
+\[
+\longrightarrow
+\text{replace crossings by the }R\text{-matrix on }V_n\otimes V_n
+\]
+\[
+\longrightarrow
+\text{evaluate using the quantum trace}
+\longrightarrow
+J_{K,n}(q).
+\]
+
+Here \(J_{K,n}(q)\) denotes the colored Jones polynomial of a knot \(K\) colored by \(V_n\).
+
+\subsection*{Tensor Product Decomposition}
+
+For \(\mathfrak{sl}_2\), tensor products decompose as
+\[
+V_m\otimes V_n
+\cong
+V_{m+n-1}\oplus V_{m+n-3}\oplus V_{m+n-5}
+\oplus \cdots \oplus V_{|m-n|+1}.
+\]
+
+For example,
+\[
+V_2\otimes V_2\cong V_3\oplus V_1,
+\]
+and
+\[
+V_3\otimes V_3\cong V_5\oplus V_3\oplus V_1.
+\]
+
+Therefore a crossing of two \(V_3\)-colored strands decomposes into several channels:
+\[
+\text{crossing}
+\quad\leadsto\quad
+c_5 P_{V_5}+c_3 P_{V_3}+c_1 P_{V_1},
+\]
+where \(P_{V_i}\) denotes projection onto the \(V_i\)-summand, and the coefficients \(c_i\) are powers of \(q\), depending on conventions.
+
+\subsection*{Unknot Example}
+
+The \(n\)-colored Jones polynomial of the unknot is the quantum dimension of \(V_n\):
+\[
+J_{\bigcirc,n}(q)=[n]_q,
+\]
+where
+\[
+[n]_q=\frac{q^n-q^{-n}}{q-q^{-1}}.
+\]
+
+For example,
+\[
+J_{\bigcirc,1}(q)=1,
+\]
+\[
+J_{\bigcirc,2}(q)=q+q^{-1},
+\]
+\[
+J_{\bigcirc,3}(q)=q^2+1+q^{-2}.
+\]
+
+\subsection*{Jones--Wenzl Projectors}
+
+There is also a diagrammatic method using cabling and Jones--Wenzl projectors. A strand colored by \(V_n\) may be represented by \(n-1\) parallel ordinary strands together with the Jones--Wenzl projector \(f_{n-1}\).
+
+Thus:
+\[
+V_n\text{-colored strand}
+\quad\sim\quad
+(n-1)\text{ parallel strands with a Jones--Wenzl projector}.
+\]
+
+This gives a practical diagrammatic pipeline:
+\[
+\text{colored knot}
+\longrightarrow
+\text{cabled knot with projectors}
+\longrightarrow
+\text{Kauffman bracket-type simplification}
+\longrightarrow
+\text{colored Jones polynomial}.
+\]
+
+\section{MOY/HOMFLY Web Calculus}
+
+\subsection*{Basic Idea}
+
+MOY calculus, named after Murakami, Ohtsuki, and Yamada, is a graphical calculus for \(\mathfrak{sl}_N\)-type link invariants.
+
+It is especially closely related to exterior powers of the standard representation
+\[
+V=\mathbb{C}^N.
+\]
+
+In this calculus, a strand labeled \(k\) represents the exterior power
+\[
+\Lambda^k V.
+\]
+
+Thus:
+\[
+\text{label }0 \leftrightarrow \Lambda^0 V\cong \mathbb{C},
+\]
+\[
+\text{label }1 \leftrightarrow \Lambda^1 V=V,
+\]
+\[
+\text{label }2 \leftrightarrow \Lambda^2 V,
+\]
+and so on.
+
+\subsection*{Trivalent Vertices}
+
+The basic algebraic map is the wedge product
+\[
+\Lambda^a V\otimes \Lambda^b V
+\longrightarrow
+\Lambda^{a+b}V.
+\]
+
+Given
+\[
+x\in \Lambda^a V,
+\qquad
+y\in \Lambda^b V,
+\]
+the map is
+\[
+x\otimes y\longmapsto x\wedge y.
+\]
+
+Diagrammatically, this is represented by a trivalent vertex whose labels satisfy
+\[
+a+b=c.
+\]
+
+Thus a vertex with labels \(1,1,2\) represents the wedge map
+\[
+V\otimes V\longrightarrow \Lambda^2V.
+\]
+
+\subsection*{Webs}
+
+A web is a planar graph with:
+\begin{itemize}[nosep]
+    \item oriented edges,
+    \item integer labels,
+    \item trivalent vertices,
+    \item label-conservation rules at vertices.
+\end{itemize}
+
+A closed web represents a scalar. MOY calculus gives local relations that reduce closed webs to explicit Laurent polynomials in \(q\).
+
+\subsection*{Pipeline}
+
+The MOY/HOMFLY pipeline is:
+\[
+\text{oriented labeled link diagram}
+\longrightarrow
+\text{replace crossings by linear combinations of webs}
+\]
+\[
+\longrightarrow
+\text{simplify closed webs using MOY relations}
+\longrightarrow
+\text{evaluate the resulting closed diagrams}
+\]
+\[
+\longrightarrow
+\mathfrak{sl}_N\text{ or HOMFLY-type polynomial}.
+\]
+
+\subsection*{Circle Evaluation}
+
+The simplest closed web is a circle labeled \(k\). It evaluates to the quantum dimension of \(\Lambda^k V\):
+\[
+\left\langle
+\text{circle labeled }k
+\right\rangle
+=
+\begin{bmatrix}
+N\\k
+\end{bmatrix}_q.
+\]
+
+Here
+\[
+\begin{bmatrix}
+N\\k
+\end{bmatrix}_q
+=
+\frac{[N]_q!}{[k]_q![N-k]_q!},
+\]
+where
+\[
+[n]_q!=[1]_q[2]_q\cdots [n]_q,
+\]
+and
+\[
+[n]_q=\frac{q^n-q^{-n}}{q-q^{-1}}.
+\]
+
+For example,
+\[
+\left\langle
+\text{circle labeled }1
+\right\rangle
+=
+[N]_q.
+\]
+
+For \(N=4\) and \(k=2\),
+\[
+\left\langle
+\text{circle labeled }2
+\right\rangle_{\mathfrak{sl}_4}
+=
+\begin{bmatrix}
+4\\2
+\end{bmatrix}_q
+=
+q^4+q^2+2+q^{-2}+q^{-4}.
+\]
+
+\subsection*{Crossing Resolutions}
+
+A crossing of labeled strands is rewritten as a linear combination of webs.
+
+For example, for two \(1\)-labeled strands, one uses the decomposition
+\[
+V\otimes V\cong S^2V\oplus \Lambda^2V.
+\]
+
+The exterior-power channel involves \(\Lambda^2V\), and diagrammatically it appears as a web containing a \(2\)-labeled edge.
+
+Schematically:
+\[
+\text{crossing of two }1\text{-labeled strands}
+\quad\leadsto\quad
+\text{linear combination of webs}.
+\]
+
+The coefficients depend on the chosen normalization. The conceptual point is that crossings are expanded into representation-theoretic channels, represented diagrammatically by labeled webs.
+
+\section{The Kauffman Polynomial}
+
+\subsection*{Basic Idea}
+
+The Kauffman polynomial is a two-variable link invariant, distinct from the Kauffman bracket. It is naturally associated with unoriented links and is related to quantum invariants of orthogonal and symplectic Lie algebras, such as
+\[
+\mathfrak{so}_N
+\quad\text{and}\quad
+\mathfrak{sp}_{2N}.
+\]
+
+It plays a role for orthogonal and symplectic Lie algebras roughly parallel to the role played by the HOMFLY-PT polynomial for \(\mathfrak{sl}_N\).
+
+\subsection*{Pipeline}
+
+The computation follows
+\[
+\text{unoriented link diagram}
+\longrightarrow
+\text{apply Kauffman skein relations}
+\]
+\[
+\longrightarrow
+\text{rewrite crossings in terms of simpler diagrams}
+\longrightarrow
+\text{evaluate loops and normalize}
+\]
+\[
+\longrightarrow
+\text{Kauffman polynomial}.
+\]
+
+\subsection*{Skein Relation}
+
+One common normalization uses a polynomial \(F_L(a,z)\) satisfying a relation of the form
+\[
+F_{L_+}(a,z)+F_{L_-}(a,z)
+=
+z\left(F_{L_0}(a,z)+F_{L_\infty}(a,z)\right).
+\]
+
+Here \(L_+\), \(L_-\), \(L_0\), and \(L_\infty\) are diagrams that agree outside a small disk, and inside the disk differ as follows:
+\begin{itemize}[nosep]
+    \item \(L_+\) has a positive crossing,
+    \item \(L_-\) has a negative crossing,
+    \item \(L_0\) and \(L_\infty\) are the two possible smoothings.
+\end{itemize}
+
+Thus the local rule has the schematic form
+\[
+\text{positive crossing}
++
+\text{negative crossing}
+=
+z\left(
+\text{smoothing }0
++
+\text{smoothing }\infty
+\right).
+\]
+
+\subsection*{Unknot and Loop Values}
+
+In a common normalization,
+\[
+F_{\bigcirc}(a,z)=1.
+\]
+
+For disjoint union with an extra unknot, one has a rule of the form
+\[
+F_{L\sqcup \bigcirc}(a,z)=\mu F_L(a,z),
+\]
+where \(\mu\) is a fixed expression depending on the chosen normalization. In one standard convention,
+\[
+\mu=\frac{a-a^{-1}}{z}+1.
+\]
+
+\subsection*{Framing Correction}
+
+As with the Kauffman bracket, one often first obtains a regular isotopy invariant, meaning an invariant under Reidemeister moves II and III. To obtain an ambient isotopy invariant, one applies a writhe-dependent normalization.
+
+Thus:
+\[
+\text{raw diagram evaluation}
+\longrightarrow
+\text{writhe correction}
+\longrightarrow
+\text{ambient isotopy invariant}.
+\]
+
+\subsection*{Relation to Orthogonal and Symplectic Invariants}
+
+The Kauffman polynomial is related to quantum invariants associated with \(\mathfrak{so}_N\) and \(\mathfrak{sp}_{2N}\).
+
+A key reason it is naturally unoriented is that the vector representation of \(\mathfrak{so}_N\) is self-dual:
+\[
+V\cong V^*.
+\]
+
+This contrasts with the \(\mathfrak{sl}_N\) setting, where the standard representation \(V\) and its dual \(V^*\) are generally distinct for \(N\geq 3\), making orientations more central.
+
+\section{How the Four Constructions Fit Together}
+
+\subsection*{Colored Jones}
+
+The colored Jones polynomial is the \(\mathfrak{sl}_2\)-type quantum invariant obtained by coloring a knot with irreducible representations
+\[
+V_n
+\]
+of \(U_q(\mathfrak{sl}_2)\).
+
+\[
+\boxed{
+\text{Colored Jones}
+=
+\mathfrak{sl}_2\text{ quantum invariant with arbitrary irreducible color}.
+}
+\]
+
+\subsection*{$\mathfrak{sl}_N$ Polynomial}
+
+The \(\mathfrak{sl}_N\) polynomial is the quantum invariant associated with
+\[
+U_q(\mathfrak{sl}_N),
+\]
+usually using the standard representation
+\[
+V=\mathbb{C}^N.
+\]
+
+\[
+\boxed{
+\mathfrak{sl}_N\text{ polynomial}
+=
+\text{quantum invariant from the standard representation of }U_q(\mathfrak{sl}_N).
+}
+\]
+
+\subsection*{MOY/HOMFLY Web Calculus}
+
+MOY web calculus is a graphical calculus for \(\mathfrak{sl}_N\)-type invariants using exterior powers:
+\[
+\text{edge labeled }k
+\quad\leftrightarrow\quad
+\Lambda^k\mathbb{C}^N.
+\]
+
+\[
+\boxed{
+\text{MOY calculus}
+=
+\text{diagrammatic calculus for exterior-power-labeled }\mathfrak{sl}_N\text{ invariants}.
+}
+\]
+
+\subsection*{Kauffman Polynomial}
+
+The Kauffman polynomial is associated with orthogonal and symplectic quantum invariants:
+\[
+\mathfrak{so}_N,
+\qquad
+\mathfrak{sp}_{2N}.
+\]
+
+\[
+\boxed{
+\text{Kauffman polynomial}
+\sim
+\text{orthogonal/symplectic quantum invariants}.
+}
+\]
+
+
+\textbf{($\mathbb{C}(q)$-linear) rigid monoidal category. This will produce for every knot or link it produces an endomorphism of the monoidal unit = polynomial.}
+
+\section{Comparison Table}
+
+\[
+\begin{array}{>{\raggedright}p{0.22\textwidth}
+        >{\raggedright}p{0.25\textwidth}
+        >{\raggedright}p{0.22\textwidth}
+        >{\raggedright\arraybackslash}p{0.22\textwidth}}
+\toprule
+\textbf{Invariant} & \textbf{Algebraic source} & \textbf{Typical labels} & \textbf{Diagrammatic method} \\
+\midrule
+\(\mathfrak{sl}_N\) polynomial
+&
+\(U_q(\mathfrak{sl}_N)\)
+&
+\(V=\mathbb{C}^N\)
+&
+Crossings become \(R\)-matrices or web expansions.
+\\[0.8em]
+
+Colored Jones polynomial
+&
+\(U_q(\mathfrak{sl}_2)\)
+&
+\(V_n\)
+&
+Use \(R\)-matrices, or cabling with Jones--Wenzl projectors.
+\\[0.8em]
+
+MOY/HOMFLY web calculus
+&
+Exterior powers for \(\mathfrak{sl}_N\)
+&
+\(\Lambda^k\mathbb{C}^N\)
+&
+Crossings become linear combinations of labeled webs.
+\\[0.8em]
+
+Kauffman polynomial
+&
+Orthogonal/symplectic quantum groups
+&
+Self-dual vector representations
+&
+Unoriented skein relations and loop evaluations.
+\\
+\bottomrule
+\end{array}
+\]
+
+\section{Summary}
+
+The elementary Kauffman bracket follows the pattern
+\[
+\text{crossings}
+\longrightarrow
+\text{smoothings}
+\longrightarrow
+\text{circles}
+\longrightarrow
+\text{polynomial}.
+\]
+
+The more advanced invariants follow the broader pattern
+\[
+\text{crossings of labeled strands}
+\longrightarrow
+\text{linear combinations of webs, projectors, or representation channels}
+\]
+\[
+\longrightarrow
+\text{closed labeled diagrams}
+\longrightarrow
+\text{quantum dimensions or quantum traces}
+\longrightarrow
+\text{polynomial}.
+\]
+
+In the MOY/\(\mathfrak{sl}_N\) setting, the key dictionary is
+\[
+\boxed{
+\text{edge labeled }k
+=
+\Lambda^k\mathbb{C}^N.
+}
+\]
+
+Trivalent vertices encode wedge-product maps such as
+\[
+\Lambda^aV\otimes \Lambda^bV
+\longrightarrow
+\Lambda^{a+b}V.
+\]
+
+Thus the ``rewrite and evaluate'' pipeline remains the same, but the objects being evaluated are richer:
+\[
+\text{simple loops}
+\quad\leadsto\quad
+\text{labeled webs and quantum traces}.
+\]
+
+\end{document}
