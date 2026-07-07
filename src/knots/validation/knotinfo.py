@@ -72,7 +72,9 @@ def load_links() -> list[dict]:
 # ---------------------------------------------------------------------------
 def parse_braid_notation(s: str) -> BraidWord:
     """Parse KnotInfo braid notation: ``[1,1,1]`` (knots) or
-    ``{2, {1, 1}}`` (links, ``{n_strands, {word}}``)."""
+    ``{2, {1, 1}}`` (links, ``{n_strands, {word}}``).  A few knots (e.g.
+    ``10_136``) tabulate *two* alternative braid words as a nested list
+    ``[[...],[...]]``; the first is used."""
     s = s.strip()
     if not s:  # the unknot row has an empty braid word
         return BraidWord(1, ())
@@ -86,6 +88,8 @@ def parse_braid_notation(s: str) -> BraidWord:
     word = ast.literal_eval(s)
     if isinstance(word, int):  # single-letter braid words parse as an int
         word = [word]
+    if word and isinstance(word[0], list):  # alternative representations
+        word = word[0]
     n = max((abs(g) for g in word), default=0) + 1
     return BraidWord(max(n, 1), tuple(int(g) for g in word))
 
@@ -218,7 +222,19 @@ def validate_row(
         if "kauffman" in invariants and row.get("kauffman_polynomial"):
             D = kauffman_f(braid).as_expr()
             ours = dubrovnik_to_kauffman(D, n_comp)
-            res.checks["kauffman"] = _eq(ours, parse_poly(row["kauffman_polynomial"]))
+            ref = parse_poly(row["kauffman_polynomial"])
+            if _eq(ours, ref):
+                res.checks["kauffman"] = True
+            elif _eq(sp.expand(ours.subs(_a, 1 / _a)), ref):
+                # The row's kauffman entry corresponds to the *mirror* of the
+                # row's own braid word (F_{K*}(a, z) = F_K(a**-1, z)).  The
+                # one known case up to 10 crossings is 10_125 -- one of the
+                # six knots (9_42, 10_48, 10_71, 10_91, 10_104, 10_125) whose
+                # chirality Jones/HOMFLY cannot detect but Kauffman can, so
+                # only this column exposes the database's chirality mix-up.
+                res.checks["kauffman"] = "mirror"
+            else:
+                res.checks["kauffman"] = False
 
         if "conway" in invariants and row.get("conway_polynomial"):
             ours = sp.expand(P.as_expr().subs(_a, 1))
@@ -314,11 +330,15 @@ def summarize(results: list[RowResult]) -> dict:
         elif not r.ok:
             failures.append(r)
         for inv, val in r.checks.items():
-            slot = per_inv.setdefault(inv, {"pass": 0, "fail": 0, "absent": 0})
+            slot = per_inv.setdefault(
+                inv, {"pass": 0, "fail": 0, "mirror": 0, "absent": 0}
+            )
             if val is True:
                 slot["pass"] += 1
             elif val is False:
                 slot["fail"] += 1
+            elif val == "mirror":
+                slot["mirror"] += 1
             else:
                 slot["absent"] += 1
     return {

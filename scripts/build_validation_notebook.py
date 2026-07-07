@@ -128,9 +128,14 @@ md(r"""
 
 Every KnotInfo knot with crossing number $\le 10$ — **250 knots** (`0_1`,
 `3_1` … `10_165`) — validated on all six invariants computed from KnotInfo's
-braid word. (The unknot's *determinant* comparison is skipped: KnotInfo stores
-the placeholder `0` there, while the mathematical value is
-$|\Delta_{0_1}(-1)| = 1$; its HOMFLY/Kauffman entries are empty.)
+braid word. Two database quirks are handled explicitly:
+
+* the unknot's *determinant* comparison is skipped (KnotInfo stores the
+  placeholder `0`; the mathematical value is $|\Delta_{0_1}(-1)| = 1$), and its
+  HOMFLY/Kauffman entries are empty;
+* a `kauffman` check may report `'mirror'` — meaning our value matches the
+  row's entry only after $a \to a^{-1}$, i.e. the database's Kauffman entry
+  belongs to the **mirror** of the row's own braid word (see §2.1).
 """)
 
 code(r"""
@@ -142,12 +147,52 @@ print(f"validated {summary['n_rows']} knots in {knots_dt:.0f}s")
 print()
 w = max(len(k) for k in summary["per_invariant"])
 for inv, c in summary["per_invariant"].items():
-    print(f"  {inv:<{w}} : pass {c['pass']:>3}   fail {c['fail']:>3}   not tabulated {c['absent']:>3}")
+    print(f"  {inv:<{w}} : pass {c['pass']:>3}   fail {c['fail']:>3}   mirror {c['mirror']:>2}   not tabulated {c['absent']:>3}")
+mirror_rows = [r.name for r in knot_results if r.checks.get("kauffman") == "mirror"]
 print()
+print("mirror-matched kauffman rows:", mirror_rows)
 print("failures:", [(r.name, r.checks) for r in summary["failures"]])
 print("errors  :", [(r.name, r.error) for r in summary["errors"]])
 assert not summary["failures"] and not summary["errors"]
 assert all(c["fail"] == 0 for c in summary["per_invariant"].values())
+assert mirror_rows == ["10_125"]
+""")
+
+md(r"""
+### 2.1 The `10_125` finding: a chirality inconsistency *inside KnotInfo*
+
+Exactly one row up to 10 crossings needs the mirror reading: **`10_125`**.
+This is not a fudge — it is a sharp, explainable finding:
+
+* `10_125` is one of the six classical knots (`9_42`, `10_48`, `10_71`,
+  `10_91`, `10_104`, `10_125`) that are **chiral but whose chirality the Jones
+  and HOMFLY polynomials cannot detect**; among the invariants compared here
+  only the **Kauffman polynomial** distinguishes it from its mirror.
+* For `10_125`, Jones, HOMFLY, Conway, Alexander and the determinant all match
+  KnotInfo's entries *directly* from the row's braid word (they are blind to
+  the choice), while the Kauffman entry matches only the **mirror** of that
+  braid — so KnotInfo's `kauffman_polynomial` for this row was computed for
+  the opposite chirality than its `braid_notation`.
+* Our engine's chirality handling is pinned by the **other five** HOMFLY-blind
+  chiral knots, whose Kauffman entries all match directly, and by the other
+  219 knots and every link below.
+
+The cell below exhibits the discrepancy explicitly.
+""")
+
+code(r"""
+row = next(r for r in knot_rows if r["name"] == "10_125")
+b = ki.parse_braid_notation(row["braid_notation"])
+ref = ki.parse_poly(row["kauffman_polynomial"])
+ours = ki.dubrovnik_to_kauffman(kauffman_f(b).as_expr(), 1)
+mirrored = sp.expand(ours.subs(laurent.a, 1 / laurent.a))
+print("braid:", row["braid_notation"])
+print("F(braid closure)          == KnotInfo entry ?", sp.expand(ours - ref) == 0)
+print("F(mirror of braid closure)== KnotInfo entry ?", sp.expand(mirrored - ref) == 0)
+for name in ("9_42", "10_48", "10_71", "10_91", "10_104"):
+    r2 = next(r for r in knot_rows if r["name"] == name)
+    chk = ki.validate_row(r2, invariants=("kauffman",)).checks["kauffman"]
+    print(f"{name:<7} kauffman direct match: {chk}")
 """)
 
 code(r"""
@@ -157,7 +202,7 @@ from IPython.display import Markdown
 per_cross = defaultdict(Counter)
 for r in knot_results:
     for inv, val in r.checks.items():
-        if val is not None:
+        if val is True or val == "mirror":
             per_cross[r.crossings][inv] += 1
 
 invs = ["jones", "homfly", "kauffman", "conway", "alexander", "determinant"]
@@ -199,7 +244,7 @@ print()
 print("failures:", [(r.name, r.checks) for r in lsummary["failures"]])
 print("errors  :", [(r.name, r.error) for r in lsummary["errors"]])
 assert not lsummary["failures"] and not lsummary["errors"]
-assert all(c["fail"] == 0 for c in lsummary["per_invariant"].values())
+assert all(c["fail"] == 0 and c["mirror"] == 0 for c in lsummary["per_invariant"].values())
 """)
 
 # ---------------------------------------------------------------------------
@@ -356,8 +401,12 @@ md(r"""
 
 * **250 / 250 knots** up to 10 crossings match KnotInfo on **every** tabulated
   invariant compared — Jones, HOMFLY-PT, Kauffman, Conway, Alexander,
-  determinant — computed from KnotInfo's own braid words (the single skipped
-  comparison, the unknot's determinant, is a documented KnotInfo placeholder).
+  determinant — computed from KnotInfo's own braid words.  The two documented
+  database quirks: the unknot's determinant placeholder (comparison skipped),
+  and `10_125`, where KnotInfo's Kauffman entry belongs to the mirror of the
+  row's braid word — a chirality inconsistency *in the database* that this
+  validation caught, on precisely the one knot in range where only the
+  Kauffman polynomial can see chirality (§2.1).
 * **140 / 140 link rows** up to 8 crossings (all orientation variants) match on
   Jones, HOMFLY-PT, Kauffman, Conway, determinant.
 * **Colored Jones** matches the Rosso–Jones/Habiro–Hikami formula for
