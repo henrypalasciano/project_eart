@@ -33,7 +33,6 @@ out of the final coefficients, which the code checks.
 from __future__ import annotations
 
 import ast
-import re
 from dataclasses import dataclass, field
 
 import sympy as sp
@@ -41,7 +40,7 @@ import sympy as sp
 from knots.algebra import laurent
 from knots.algebra.laurent import LaurentPoly
 from knots.diagrams.braid import BraidWord
-from knots.invariants.homfly import alexander, conway, homfly
+from knots.invariants.homfly import homfly
 from knots.invariants.jones import jones
 from knots.invariants.kauffman_f import kauffman_f
 

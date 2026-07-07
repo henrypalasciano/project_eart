@@ -1,5 +1,14 @@
 # Examples
 
+- **`knotinfo_validation.ipynb`** — the executed **external validation
+  report**: every invariant computed by this library, checked systematically
+  against the KnotInfo/LinkInfo database (all 250 knots up to 10 crossings ×
+  {Jones, HOMFLY, Kauffman, Conway, Alexander, determinant}; all 140 link rows
+  up to 8 crossings), plus the Rosso–Jones literature check for the colored
+  Jones polynomial and the FLINT-engine performance appendix.  Rebuild with
+  `uv run --extra validation --with nbformat --with nbclient --with ipykernel
+  python scripts/build_validation_notebook.py`.
+
 - **`trefoil_homfly_walkthrough.py`** — reproduces, step by step, the
   HOMFLY-via-MOY-webs computation for the right-handed trefoil (guide §6.2.3):
   the eight states of `σ₁³`, their grouping by number of `H`-resolutions, the
