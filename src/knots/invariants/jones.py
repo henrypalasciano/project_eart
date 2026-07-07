@@ -11,17 +11,29 @@ from __future__ import annotations
 
 import sympy as sp
 
-from knots.algebra.conversions import bracket_to_jones
-from knots.algebra.laurent import LaurentPoly, t
+from knots.algebra.fastpoly import QuLaurent
+from knots.algebra.laurent import A, LaurentPoly, q, t
 from knots.diagrams import to_pd
-from knots.skein.kauffman_bracket import kauffman_bracket
+from knots.diagrams.braid import BraidWord
+from knots.skein.kauffman_bracket import kauffman_bracket_fast
+
+# V = (-A)**(-3w) <K>(A), then a change of variable that only rescales
+# exponents: t = A**-4, or q with t = q**2 (i.e. A = q**-1/2).
+_VARIABLES = {"A": (A, 1), "t": (t, sp.Rational(-1, 4)), "q": (q, sp.Rational(-1, 2))}
 
 
 def jones(diagram, *, variable: str = "t") -> LaurentPoly:
     """Jones polynomial ``V_K``.  ``variable`` in {``'t'``, ``'A'``, ``'q'``}."""
-    pd = to_pd(diagram)
-    bracket = kauffman_bracket(pd)
-    return bracket_to_jones(bracket, pd.writhe(), variable=variable)
+    if variable not in _VARIABLES:
+        raise ValueError(f"unknown variable {variable!r}")
+    if isinstance(diagram, str):
+        diagram = BraidWord.parse(diagram)
+    w = diagram.writhe() if isinstance(diagram, BraidWord) else to_pd(diagram).writhe()
+    bracket = kauffman_bracket_fast(diagram)
+    # (-A)**(-3w) = (-1)**w * A**(-3w)
+    framed = bracket * QuLaurent.monomial(-3 * w, -1 if w % 2 else 1)
+    sym, scale = _VARIABLES[variable]
+    return LaurentPoly(framed.to_sympy(sym, exp_scale=scale), (sym,))
 
 
 def determinant(diagram) -> int:

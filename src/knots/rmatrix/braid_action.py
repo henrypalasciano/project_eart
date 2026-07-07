@@ -26,7 +26,7 @@ def R_matrix(N: int, inverse: bool = False) -> sp.Matrix:
             col = (i - 1) * N + (j - 1)
             for coeff, (a, b) in _apply_R(i, j, inverse):
                 row = (a - 1) * N + (b - 1)
-                M[row, col] += coeff
+                M[row, col] += coeff.to_sympy(q)
     return sp.expand(M)
 
 

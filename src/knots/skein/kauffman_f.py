@@ -24,12 +24,24 @@ here because the disoriented smoothing destroys a coherent orientation.)
 from __future__ import annotations
 
 from knots.algebra import laurent
+from knots.algebra.fastpoly import CTX_AZ, MLaurent
 from knots.algebra.laurent import LaurentPoly
 from knots.diagrams import to_pd
 from knots.diagrams.pd import PDCode
 
 a, z = laurent.a, laurent.z
-_MU = LaurentPoly((a - 1 / a) / z + 1, (a, z))
+# All values are FLINT Laurent polynomials in (a, z); sympy only at the boundary.
+_MU = MLaurent.from_dict(CTX_AZ, {(1, -1): 1, (-1, -1): -1, (0, 0): 1})  # (a-1/a)/z + 1
+_Z = MLaurent.monomial(CTX_AZ, (0, 1))
+_ONE = MLaurent.one(CTX_AZ)
+
+_mu_powers: list[MLaurent] = [_ONE, _MU]
+
+
+def _mu_pow(k: int) -> MLaurent:
+    while len(_mu_powers) <= k:
+        _mu_powers.append(_mu_powers[-1] * _MU)
+    return _mu_powers[k]
 
 # straight-through partner at a crossing (unoriented): under 0<->2, over 1<->3
 _THRU = {0: 2, 2: 0, 1: 3, 3: 1}
@@ -170,10 +182,10 @@ def _canonical_key(pd: PDCode):
     return (crossings, pd.n_free_loops)
 
 
-def _lambda(pd: PDCode, memo: dict) -> LaurentPoly:
+def _lambda(pd: PDCode, memo: dict) -> MLaurent:
     if pd.n_crossings == 0:
         c = pd.n_components()
-        return (_MU ** (c - 1)).canonical() if c else LaurentPoly.one((a, z))
+        return _mu_pow(c - 1) if c else _ONE
 
     # Reidemeister-I curls: remove via the framing relation (strictly reduces
     # the crossing count, and breaks the lone-kink non-termination of switching).
@@ -181,17 +193,18 @@ def _lambda(pd: PDCode, memo: dict) -> LaurentPoly:
     if curl is not None:
         ci, eps, kind = curl
         reduced = _lambda(pd.resolve_crossing(ci, kind), memo)
-        return (LaurentPoly(a**eps, (a,)) * reduced).canonical()
+        return MLaurent.monomial(CTX_AZ, (eps, 0)) * reduced
 
     bad = _first_bad_crossing(pd)
     if bad is None:  # descending -> a (possibly framed) unlink
         c = pd.n_components()
         w = _geometric_writhe(pd)  # framing of this descending diagram
-        return (LaurentPoly(a**w, (a,)) * _MU ** (c - 1)).canonical()
+        return MLaurent.monomial(CTX_AZ, (w, 0)) * _mu_pow(c - 1)
 
     key = _canonical_key(pd)
-    if key in memo:
-        return memo[key]
+    hit = memo.get(key)
+    if hit is not None:
+        return hit
 
     # Dubrovnik skein: Lambda(current) = Lambda(switch) + z (Lambda(A) - Lambda(B)).
     # The L0/L_inf labelling swaps with the crossing chirality, so the net
@@ -200,7 +213,7 @@ def _lambda(pd: PDCode, memo: dict) -> LaurentPoly:
     sA = _lambda(pd.resolve_crossing(bad, "A"), memo)
     sB = _lambda(pd.resolve_crossing(bad, "B"), memo)
     sw = _lambda(pd.switch_crossing(bad), memo)
-    result = (sw + LaurentPoly(z, (z,)) * (sA - sB)).canonical()
+    result = sw + _Z * (sA - sB)
     memo[key] = result
     return result
 
@@ -209,11 +222,11 @@ def kauffman_lambda(diagram) -> LaurentPoly:
     """The regular-isotopy Kauffman polynomial ``Lambda`` (Dubrovnik/Kauffman
     form)."""
     pd = to_pd(diagram)
-    return _lambda(pd, {})
+    return LaurentPoly(_lambda(pd, {}).to_sympy((a, z)), (a, z))
 
 
 def kauffman_f(diagram) -> LaurentPoly:
     """The Kauffman F polynomial ``F_K(a, z) = a**(-w) Lambda_K``."""
     pd = to_pd(diagram)
-    lam = _lambda(pd, {})
-    return LaurentPoly(a ** (-pd.writhe()) * lam.expr, (a, z)).canonical()
+    lam = MLaurent.monomial(CTX_AZ, (-pd.writhe(), 0)) * _lambda(pd, {})
+    return LaurentPoly(lam.to_sympy((a, z)), (a, z))

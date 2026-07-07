@@ -1,212 +1,255 @@
-"""The Temperley-Lieb algebra TL_d over the Kauffman bracket (guide section 6.4).
+"""The Temperley-Lieb algebra TL_d (guide section 6.4), FLINT-backed.
 
 A basis diagram of ``TL_d`` is a planar (non-crossing) perfect matching of ``d``
-top points ``0..d-1`` and ``d`` bottom points ``d..2d-1``.  Multiplication stacks
-diagrams (the first on top), replacing each resulting closed loop by the loop
-value ``delta = -A**2 - A**-2``.  ``TLElement`` is a ``ℚ(A)``-linear combination
-of basis diagrams, stored as ``{diagram: coefficient}``.
+top points ``0..d-1`` and ``d`` bottom points ``d..2d-1``, stored as a *match
+tuple* ``m`` with ``m[i] = j``, ``m[j] = i`` (an involution without fixed
+points).  Multiplication stacks diagrams (the first on top), replacing each
+closed loop by the ring's loop value.
+
+Coefficients live in a pluggable :class:`TLRing` -- a field of univariate
+rational functions (:class:`knots.algebra.fastpoly.QuRat`) together with its
+loop value:
+
+- :data:`RING_DELTA`: the field ``Q(delta)`` with loop value ``delta`` itself.
+  The natural home of the Jones-Wenzl recursion (whose coefficients are
+  ratios of Chebyshev polynomials in ``delta``).
+- :data:`RING_A`: the field ``Q(A)`` with loop value
+  ``delta = -A**2 - A**-2``.  The home of Kauffman-bracket representations
+  (``sigma_i -> A . 1 + A**-1 . e_i``) and of cabled colored-Jones traces.
+
+``TLElement`` is a ring-linear combination of basis diagrams, stored as
+``{match_tuple: coefficient}``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-import sympy as sp
+from flint import fmpq_poly
 
-from knots.algebra import laurent
+from knots.algebra.fastpoly import QuRat
 
-A = laurent.A
-# Internal loop value as a *single symbol* ``d`` (= -A**2 - A**-2).  Working in
-# one variable keeps TL / Jones-Wenzl coefficient arithmetic fast (polynomial /
-# rational in ``d``); callers substitute ``d -> DELTA_IN_A`` at the very end.
-DELTA = sp.Symbol("delta_", real=True)
-DELTA_IN_A = -A**2 - A ** (-2)
-
-# A basis diagram is a frozenset of frozenset({x, y}) arcs over points 0..2d-1
-# (0..d-1 = top, d..2d-1 = bottom).
-Diagram = frozenset
+# A basis diagram: match tuple over points 0..2d-1 (0..d-1 top, d..2d-1 bottom).
+Match = tuple[int, ...]
 
 
-def identity_diagram(d: int) -> Diagram:
-    return frozenset(frozenset((i, i + d)) for i in range(d))
+def identity_diagram(d: int) -> Match:
+    return tuple(list(range(d, 2 * d)) + list(range(d)))
 
 
-def cupcap_diagram(d: int, i: int) -> Diagram:
-    """The TL generator ``e_i`` (0-indexed): a cup on top ``(i, i+1)`` and a cap
-    on the bottom, identity on the other strands."""
-    arcs = [frozenset((i, i + 1)), frozenset((i + d, i + 1 + d))]
-    for j in range(d):
-        if j not in (i, i + 1):
-            arcs.append(frozenset((j, j + d)))
-    return frozenset(arcs)
+def cupcap_diagram(d: int, i: int) -> Match:
+    """The TL generator ``e_i`` (0-indexed): a cup on top ``(i, i+1)`` and a
+    cap on the bottom, identity on the other strands."""
+    m = list(range(d, 2 * d)) + list(range(d))
+    m[i], m[i + 1] = i + 1, i
+    m[d + i], m[d + i + 1] = d + i + 1, d + i
+    return tuple(m)
+
+
+# ---------------------------------------------------------------------------
+# diagram composition (stack `top` over `bot`, gluing top's bottom row to
+# bot's top row) and loop counting
+# ---------------------------------------------------------------------------
+
+_compose_cache: dict[tuple[Match, Match], tuple[Match, int]] = {}
+
+
+def compose_diagrams(top: Match, bot: Match) -> tuple[Match, int]:
+    """Return ``(result_match, n_closed_loops)`` of the stacked diagram."""
+    key = (top, bot)
+    hit = _compose_cache.get(key)
+    if hit is not None:
+        return hit
+
+    d = len(top) // 2
+    res = [-1] * (2 * d)
+    seen_mid = [False] * d
+
+    def follow(in_top: bool, pt: int) -> int:
+        """Walk from an endpoint to its partner; returns the result index."""
+        while True:
+            if in_top:
+                j = top[pt]
+                if j < d:
+                    return j  # result top point j
+                m = j - d
+                seen_mid[m] = True
+                in_top, pt = False, m
+            else:
+                j = bot[pt]
+                if j >= d:
+                    return j  # result bottom point (already d + strand)
+                seen_mid[j] = True
+                in_top, pt = True, d + j
+
+    for i in range(d):
+        if res[i] < 0:
+            j = follow(True, i)
+            res[i], res[j] = j, i
+    for i in range(d, 2 * d):
+        if res[i] < 0:
+            j = follow(False, i)
+            res[i], res[j] = j, i
+
+    loops = 0
+    for start in range(d):
+        if seen_mid[start]:
+            continue
+        loops += 1
+        m = start
+        while True:
+            seen_mid[m] = True
+            m2 = bot[m]  # bot arc: stays in the middle row on a closed loop
+            seen_mid[m2] = True
+            m = top[d + m2] - d  # top arc back to the middle row
+            if m == start:
+                break
+
+    out = (tuple(res), loops)
+    _compose_cache[key] = out
+    return out
+
+
+def closure_loops(diagram: Match, d: int) -> int:
+    """Number of loops when top ``i`` is joined to bottom ``i`` for all ``i``
+    (the Markov-trace closure)."""
+    seen = [False] * (2 * d)
+    loops = 0
+    for start in range(2 * d):
+        if seen[start]:
+            continue
+        loops += 1
+        p = start
+        while not seen[p]:
+            seen[p] = True
+            q = diagram[p]
+            seen[q] = True
+            p = q + d if q < d else q - d  # closure arc
+    return loops
+
+
+# ---------------------------------------------------------------------------
+# coefficient rings
+# ---------------------------------------------------------------------------
+
+
+class TLRing:
+    """A coefficient field for TL_d: :class:`QuRat` values in one variable,
+    plus the loop (circle) value ``delta`` expressed in that variable."""
+
+    __slots__ = ("name", "loop", "_loop_powers")
+
+    def __init__(self, name: str, loop: QuRat):
+        self.name = name
+        self.loop = loop
+        self._loop_powers: list[QuRat] = [QuRat.one(), loop]
+
+    def loop_power(self, k: int) -> QuRat:
+        powers = self._loop_powers
+        while len(powers) <= k:
+            powers.append(powers[-1] * self.loop)
+        return powers[k]
+
+    def zero(self) -> QuRat:
+        return QuRat.zero()
+
+    def one(self) -> QuRat:
+        return QuRat.one()
+
+    def __repr__(self) -> str:
+        return f"TLRing({self.name})"
+
+
+#: Q(delta), loop value the variable delta itself.
+RING_DELTA = TLRing("Q(delta)", QuRat.x())
+
+#: Q(A), loop value delta = -A**2 - A**-2 = -(A**4 + 1)/A**2.
+RING_A = TLRing("Q(A)", QuRat(fmpq_poly([-1, 0, 0, 0, -1]), fmpq_poly([0, 0, 1])))
+
+
+# ---------------------------------------------------------------------------
+# TL elements
+# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class TLElement:
     d: int
-    coeffs: dict  # Diagram -> sympy Expr in A
+    coeffs: dict  # Match -> QuRat
+    ring: TLRing = RING_DELTA
 
     @classmethod
-    def zero(cls, d: int) -> "TLElement":
-        return cls(d, {})
+    def zero(cls, d: int, ring: TLRing = RING_DELTA) -> "TLElement":
+        return cls(d, {}, ring)
 
     @classmethod
-    def identity(cls, d: int) -> "TLElement":
-        return cls(d, {identity_diagram(d): sp.Integer(1)})
+    def identity(cls, d: int, ring: TLRing = RING_DELTA) -> "TLElement":
+        return cls(d, {identity_diagram(d): ring.one()}, ring)
 
     @classmethod
-    def generator(cls, d: int, i: int) -> "TLElement":
-        return cls(d, {cupcap_diagram(d, i): sp.Integer(1)})
+    def generator(cls, d: int, i: int, ring: TLRing = RING_DELTA) -> "TLElement":
+        return cls(d, {cupcap_diagram(d, i): ring.one()}, ring)
 
     @classmethod
-    def from_diagram(cls, d: int, diagram: Diagram, coeff=1) -> "TLElement":
-        return cls(d, {diagram: sp.sympify(coeff)})
+    def from_diagram(cls, d: int, diagram: Match, coeff=None, ring: TLRing = RING_DELTA) -> "TLElement":
+        return cls(d, {diagram: coeff if coeff is not None else ring.one()}, ring)
 
-    def _add_term(self, store: dict, diagram: Diagram, coeff) -> None:
-        store[diagram] = sp.expand(store.get(diagram, 0) + coeff)
-        if store[diagram] == 0:
-            del store[diagram]
-
+    # -- linear structure ----------------------------------------------------
     def __add__(self, other: "TLElement") -> "TLElement":
         out = dict(self.coeffs)
         for diag, c in other.coeffs.items():
-            self._add_term(out, diag, c)
-        return TLElement(self.d, out)
+            acc = out.get(diag)
+            s = c if acc is None else acc + c
+            if s.is_zero():
+                out.pop(diag, None)
+            else:
+                out[diag] = s
+        return TLElement(self.d, out, self.ring)
 
     def __sub__(self, other: "TLElement") -> "TLElement":
-        return self + (other * sp.Integer(-1))
+        return self + other.scale(-1)
 
     def scale(self, factor) -> "TLElement":
-        factor = sp.sympify(factor)
-        return TLElement(self.d, {diag: sp.expand(c * factor) for diag, c in self.coeffs.items()})
+        if isinstance(factor, int):
+            if factor == 0:
+                return TLElement.zero(self.d, self.ring)
+            factor = QuRat.from_int(factor)
+        return TLElement(
+            self.d, {diag: c * factor for diag, c in self.coeffs.items()}, self.ring
+        )
 
+    # -- multiplication (self on top of other) ---------------------------------
     def __mul__(self, other):
         if not isinstance(other, TLElement):  # scalar
             return self.scale(other)
         if self.d != other.d:
             raise ValueError("TL dimension mismatch")
+        ring = self.ring
         out: dict = {}
         for d1, c1 in self.coeffs.items():
             for d2, c2 in other.coeffs.items():
-                prod, loops = _compose(d1, d2, self.d)
-                self._add_term(out, prod, c1 * c2 * DELTA**loops)
-        return TLElement(self.d, out)
+                prod, loops = compose_diagrams(d1, d2)
+                c = c1 * c2
+                if loops:
+                    c = c * ring.loop_power(loops)
+                acc = out.get(prod)
+                s = c if acc is None else acc + c
+                if s.is_zero():
+                    out.pop(prod, None)
+                else:
+                    out[prod] = s
+        return TLElement(self.d, out, ring)
 
     __rmul__ = scale
 
-    def closure_value(self) -> sp.Expr:
-        """Markov trace: connect top ``i`` to bottom ``i`` for all ``i`` and
-        return ``delta**(#loops)`` summed with coefficients."""
-        total = sp.Integer(0)
+    # -- trace / predicates ----------------------------------------------------
+    def closure_value(self) -> QuRat:
+        """Markov trace: connect top ``i`` to bottom ``i`` for all ``i``; each
+        diagram contributes ``coeff * delta**(#loops)``."""
+        total = self.ring.zero()
         for diag, c in self.coeffs.items():
-            total += c * DELTA ** _closure_loops(diag, self.d)
-        return sp.expand(total)
+            total = total + c * self.ring.loop_power(closure_loops(diag, self.d))
+        return total
 
-
-def _neighbors(diagram: Diagram) -> dict:
-    nb: dict = {}
-    for arc in diagram:
-        x, y = tuple(arc)
-        nb.setdefault(x, []).append(y)
-        nb.setdefault(y, []).append(x)
-    return nb
-
-
-def _compose(top: Diagram, bot: Diagram, d: int):
-    """Stack ``top`` over ``bot``: glue top's bottom row to bot's top row.
-
-    Nodes: ('t', i) top of result, ('m', i) glued middle, ('b', i) bottom of
-    result.  Returns ``(result_diagram, n_closed_loops)``.
-    """
-    adj: dict = {}
-
-    def link(u, v):
-        adj.setdefault(u, []).append(v)
-        adj.setdefault(v, []).append(u)
-
-    for arc in top:
-        x, y = tuple(arc)
-        link(("t", x) if x < d else ("m", x - d), ("t", y) if y < d else ("m", y - d))
-    for arc in bot:
-        x, y = tuple(arc)
-        link(("m", x) if x < d else ("b", x - d), ("m", y) if y < d else ("b", y - d))
-
-    endpoints = [("t", i) for i in range(d)] + [("b", i) for i in range(d)]
-    visited = set()
-    result_arcs = []
-
-    def to_point(node):
-        kind, i = node
-        return i if kind == "t" else i + d  # 't'->top index, 'b'->bottom index
-
-    for ep in endpoints:
-        if ep in visited:
-            continue
-        # walk the path from this endpoint to the other endpoint
-        prev, cur = None, ep
-        visited.add(cur)
-        while True:
-            nbrs = list(adj.get(cur, []))
-            if prev is not None and prev in nbrs:
-                nbrs.remove(prev)
-            nxt = nbrs[0]
-            visited.add(nxt)
-            if nxt[0] in ("t", "b"):
-                result_arcs.append(frozenset((to_point(ep), to_point(nxt))))
-                break
-            prev, cur = cur, nxt
-
-    # closed loops: middle nodes not yet visited form cycles
-    loops = 0
-    all_mid = {("m", i) for i in range(d)}
-    for node in all_mid:
-        if node in visited:
-            continue
-        # traverse the cycle
-        loops += 1
-        prev, cur = None, node
-        visited.add(cur)
-        while True:
-            nbrs = list(adj.get(cur, []))
-            if prev is not None and prev in nbrs:
-                nbrs.remove(prev)
-            nxt = nbrs[0]
-            if nxt in visited:
-                break
-            visited.add(nxt)
-            prev, cur = cur, nxt
-    return frozenset(result_arcs), loops
-
-
-def _closure_loops(diagram: Diagram, d: int) -> int:
-    """Number of loops when top i is joined to bottom i for all i."""
-    adj: dict = {}
-
-    def link(u, v):
-        adj.setdefault(u, []).append(v)
-        adj.setdefault(v, []).append(u)
-
-    for arc in diagram:
-        x, y = tuple(arc)
-        link(x, y)
-    for i in range(d):
-        link(i, i + d)  # closure arc top i -- bottom i
-
-    visited = set()
-    loops = 0
-    for start in range(2 * d):
-        if start in visited:
-            continue
-        loops += 1
-        prev, cur = None, start
-        visited.add(cur)
-        while True:
-            nbrs = list(adj[cur])
-            if prev is not None and prev in nbrs:
-                nbrs.remove(prev)
-            nxt = nbrs[0]
-            if nxt in visited:
-                break
-            visited.add(nxt)
-            prev, cur = cur, nxt
-    return loops
+    def is_zero(self) -> bool:
+        return all(c.is_zero() for c in self.coeffs.values())

@@ -13,13 +13,9 @@ from knots.invariants.sl_n import sl_n_via_homfly
 from knots.library import braid
 from knots.library.values import reference
 from knots.projectors.jones_wenzl import chebyshev_delta, jones_wenzl
-from knots.projectors.temperley_lieb import DELTA, TLElement
+from knots.projectors.temperley_lieb import RING_DELTA, TLElement
 
 q = laurent.q
-
-
-def _tl_is_zero(elt: TLElement) -> bool:
-    return all(sp.cancel(c) == 0 for c in elt.coeffs.values())
 
 
 # --------------------------------------------------------------------------
@@ -30,34 +26,34 @@ def test_tl_generator_relation():
     for d in (2, 3, 4):
         for i in range(d - 1):
             e = TLElement.generator(d, i)
-            assert _tl_is_zero(e * e - e.scale(DELTA))
+            assert (e * e - e.scale(RING_DELTA.loop)).is_zero()
 
 
 def test_tl_identity():
     d = 3
     e = TLElement.generator(d, 1)
-    assert _tl_is_zero(TLElement.identity(d) * e - e)
+    assert (TLElement.identity(d) * e - e).is_zero()
 
 
 # --------------------------------------------------------------------------
 # Jones-Wenzl projectors
 # --------------------------------------------------------------------------
 def test_jw_idempotent():
-    for n in (2, 3, 4):
+    for n in (2, 3, 4, 5, 6):
         f = jones_wenzl(n)
-        assert _tl_is_zero(f * f - f)
+        assert (f * f - f).is_zero()
 
 
 def test_jw_kills_cups():
-    for n in (2, 3, 4):
+    for n in (2, 3, 4, 5, 6):
         f = jones_wenzl(n)
         for i in range(n - 1):
-            assert _tl_is_zero(f * TLElement.generator(n, i))
+            assert (f * TLElement.generator(n, i)).is_zero()
 
 
 def test_jw_closure_is_chebyshev():
-    for n in (1, 2, 3, 4):
-        assert sp.simplify(jones_wenzl(n).closure_value() - chebyshev_delta(n)) == 0
+    for n in (1, 2, 3, 4, 5, 6):
+        assert (jones_wenzl(n).closure_value() - chebyshev_delta(n)).is_zero()
 
 
 # --------------------------------------------------------------------------

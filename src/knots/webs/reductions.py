@@ -19,11 +19,9 @@ of >=3-strand diagrams, where the MOY *square* move is needed) raises
 
 from __future__ import annotations
 
-import sympy as sp
-
 from knots.algebra import laurent
+from knots.algebra.fastpoly import CTX_QA, MLaurent, MRat
 from knots.algebra.laurent import LaurentPoly
-from knots.algebra.quantum import universal_quantum_int
 from knots.webs.web import Web
 
 
@@ -31,12 +29,17 @@ class WebReductionError(RuntimeError):
     """A closed web could not be reduced by the implemented MOY rules."""
 
 
-def _bracket_N() -> LaurentPoly:
-    return universal_quantum_int()  # [N] = (a - 1/a)/(q - 1/q)
-
-
-def _q_two() -> LaurentPoly:
-    return LaurentPoly(laurent.q + 1 / laurent.q, (laurent.q,))  # [2]
+# FLINT constants over Q(q, a): the universal [N] = (a - a**-1)/(q - q**-1),
+# [N-1] = q[N] - a, [N choose 2] = [N][N-1]/[2], and [2] = q + q**-1.
+_Q_TWO = MLaurent.from_dict(CTX_QA, {(1, 0): 1, (-1, 0): 1})
+_N_UNIV = MRat(
+    MLaurent.from_dict(CTX_QA, {(0, 1): 1, (0, -1): -1}),
+    MLaurent.from_dict(CTX_QA, {(1, 0): 1, (-1, 0): -1}),
+)
+_NM1_UNIV = MRat.from_laurent(MLaurent.monomial(CTX_QA, (1, 0))) * _N_UNIV - MRat.from_laurent(
+    MLaurent.monomial(CTX_QA, (0, 1))
+)
+_BINOM2_UNIV = _N_UNIV * _NM1_UNIV / MRat.from_laurent(_Q_TWO)
 
 
 def _find_digon(web: Web) -> tuple[int, int] | None:
@@ -68,9 +71,9 @@ def _remove_vertex(web: Web, v: int) -> None:
         web.link2.pop(p, None)
 
 
-def reduce_step(web: Web) -> LaurentPoly | None:
-    """Apply one digon reduction; return its coefficient (and mutate ``web``),
-    or ``None`` if no digon is present."""
+def _reduce_step_fast(web: Web) -> MLaurent | None:
+    """Apply one digon reduction; return its coefficient ``[2]`` (and mutate
+    ``web``), or ``None`` if no digon is present."""
     found = _find_digon(web)
     if found is None:
         return None
@@ -87,26 +90,42 @@ def reduce_step(web: Web) -> LaurentPoly | None:
     else:
         web.link2[pu] = pv
         web.link2[pv] = pu
-    return _q_two()
+    return _Q_TWO
 
 
-def evaluate_web(web: Web) -> LaurentPoly:
-    """Reduce a closed web to its universal-HOMFLY value in ``(q, a)``
+def evaluate_web_fast(web: Web) -> MRat:
+    """Reduce a closed web to its universal-HOMFLY value in ``Q(q, a)``
     (``N`` symbolic via ``[N] = (a - a**-1)/(q - q**-1)``)."""
-    coeff = LaurentPoly.one((laurent.q, laurent.a))
+    coeff = MLaurent.one(CTX_QA)
     while not web.is_vertexless():
-        c = reduce_step(web)
+        c = _reduce_step_fast(web)
         if c is None:
             if _find_tadpole(web) is not None:
                 raise WebReductionError("web contains a 1-tadpole (needs extra MOY rules)")
             raise WebReductionError("closed web is not digon-reducible (needs the MOY square move)")
         coeff = coeff * c
 
-    N = _bracket_N()
-    Nm1 = (laurent.q * N.expr - laurent.a)  # [N-1] = q[N] - a
-    binom2 = LaurentPoly(N.expr * Nm1 / (laurent.q + 1 / laurent.q), (laurent.q, laurent.a))  # [N choose 2]
+    out = MRat.from_laurent(coeff)
     if web.circles_1:
-        coeff = coeff * (N ** web.circles_1)
+        out = out * _N_UNIV ** web.circles_1
     if web.circles_2:
-        coeff = coeff * (binom2 ** web.circles_2)
-    return coeff.canonical()
+        out = out * _BINOM2_UNIV ** web.circles_2
+    return out
+
+
+def reduce_step(web: Web) -> LaurentPoly | None:
+    """Apply one digon reduction; return its coefficient (and mutate ``web``),
+    or ``None`` if no digon is present."""
+    c = _reduce_step_fast(web)
+    if c is None:
+        return None
+    return LaurentPoly(c.to_sympy((laurent.q, laurent.a)), (laurent.q,))
+
+
+def evaluate_web(web: Web) -> LaurentPoly:
+    """Reduce a closed web to its universal-HOMFLY value in ``(q, a)``
+    (``N`` symbolic via ``[N] = (a - a**-1)/(q - q**-1)``)."""
+    value = evaluate_web_fast(web)
+    return LaurentPoly(
+        value.to_sympy((laurent.q, laurent.a)), (laurent.q, laurent.a)
+    ).canonical()
